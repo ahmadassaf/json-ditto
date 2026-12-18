@@ -3,6 +3,7 @@
 const _ = require('lodash');
 
 const comparator = require('./comparator');
+const { all, then } = require('./maybe-async');
 const {
     indexOfTopLevel,
     parseCall,
@@ -21,11 +22,77 @@ function isMissing(value) {
 }
 
 /**
- * Evaluates one mapping expression against a document.
+ * Parse an expression string into a small tree. `nested` is true for plugin
+ * arguments, where `,` also separates the arguments of a nested call.
+ * Trees are cached: mapping files repeat the same expressions for every item.
+ */
+const cache = new Map();
+const CACHE_LIMIT = 10000;
+
+function compile(expression, nested = false) {
+    const cacheKey = (nested ? '1' : '0') + expression;
+    let node = cache.get(cacheKey);
+    if (node) return node;
+
+    node = parse(expression, nested);
+    if (cache.size >= CACHE_LIMIT) cache.clear();
+    cache.set(cacheKey, node);
+    return node;
+}
+
+function parse(expression, nested) {
+
+    // Conditional assignment binds loosest: `value??left#===#right`
+    if (indexOfTopLevel(expression, '??') > -1) {
+        const { target, left, operator, right } = parseCondition(expression);
+        return {
+            type: 'condition',
+            target: compile(target, nested),
+            left: compile(left, nested),
+            operator,
+            right: compile(right, nested)
+        };
+    }
+
+    // Fallbacks: `first||second||>>default`
+    if (indexOfTopLevel(expression, '||') > -1) {
+        return { type: 'fallback', alternatives: splitTopLevel(expression, '||').map(part => compile(part, nested)) };
+    }
+
+    if (expression === '$key') return { type: 'key' };
+
+    if (expression.startsWith('@!')) return { type: 'code', code: expression.slice(2) };
+
+    if (expression.startsWith('@')) {
+        const { name, args, rest } = parseCall(expression);
+        if (rest.trim() !== '') {
+            throw new SyntaxError(`Ditto: unexpected "${rest}" after the call in "${expression}"`);
+        }
+        const argumentExpressions = args === null ? [] : splitArguments(args, { commas: nested });
+        return {
+            type: 'call',
+            name,
+            expression,
+            args: argumentExpressions.map(argument => compile(argument, true))
+        };
+    }
+
+    if (expression.startsWith('>>%')) return { type: 'literal', value: parseLiteral(expression.slice(3)) };
+
+    if (expression.startsWith('>>')) return { type: 'literal', value: expression.slice(2) };
+
+    if (expression === '!') return { type: 'document' };
+
+    if (expression.startsWith('!')) return { type: 'output', path: expression.slice(1) };
+
+    return { type: 'path', path: expression };
+}
+
+/**
+ * Evaluates mapping expressions against a document.
  *
  * context.output  the result object being built at the current level (`!path`)
  * context.key     the key or index of the item being iterated (`$key`)
- * context.nested  true while evaluating the arguments of a plugin call
  */
 class Evaluator {
 
@@ -35,68 +102,48 @@ class Evaluator {
         this.allowEval = allowEval;
     }
 
-    async evaluate(document, expression, context = {}) {
-
+    /**
+     * Evaluate an expression. Returns the value directly, or a promise when a
+     * plugin or resolver involved is asynchronous.
+     */
+    evaluate(document, expression, context = {}) {
         if (_.isNil(expression)) return undefined;
         if (typeof expression !== 'string') {
             throw new TypeError(`Ditto: mapping expressions must be strings, received ${typeof expression}`);
         }
-
-        // Conditional assignment binds loosest: `value??left#===#right`
-        if (indexOfTopLevel(expression, '??') > -1) {
-            const { target, left, operator, right } = parseCondition(expression);
-            const [leftValue, rightValue] = await Promise.all([
-                this.evaluate(document, left, context),
-                this.evaluate(document, right, context)
-            ]);
-            return comparator(operator, leftValue, rightValue) ? this.evaluate(document, target, context) : null;
-        }
-
-        // Fallbacks: `first||second||>>default`
-        if (indexOfTopLevel(expression, '||') > -1) {
-            for (const alternative of splitTopLevel(expression, '||')) {
-                const value = await this.evaluate(document, alternative, context);
-                if (!isMissing(value)) return value;
-            }
-            return undefined;
-        }
-
-        if (expression === '$key') return context.key;
-
-        if (expression.startsWith('@!')) return this.evaluateCode(expression.slice(2));
-
-        if (expression.startsWith('@')) return this.callPlugin(document, expression, context);
-
-        if (expression.startsWith('>>%')) return parseLiteral(expression.slice(3));
-
-        if (expression.startsWith('>>')) return expression.slice(2);
-
-        if (expression === '!') return document;
-
-        if (expression.startsWith('!')) return _.get(context.output, expression.slice(1));
-
-        return this.resolver.get(document, expression);
+        return this.run(compile(expression), document, context);
     }
 
-    async callPlugin(document, expression, context) {
-
-        const { name, args, rest } = parseCall(expression);
-
-        if (rest.trim() !== '') {
-            throw new SyntaxError(`Ditto: unexpected "${rest}" after the call in "${expression}"`);
+    run(node, document, context) {
+        switch (node.type) {
+            case 'condition':
+                return then(all([this.run(node.left, document, context), this.run(node.right, document, context)]),
+                    ([left, right]) => comparator(node.operator, left, right) ? this.run(node.target, document, context) : null);
+            case 'fallback':
+                return this.runFallback(node.alternatives, 0, document, context);
+            case 'key': return context.key;
+            case 'code': return this.evaluateCode(node.code);
+            case 'call': return this.callPlugin(node, document, context);
+            case 'literal': return node.value;
+            case 'document': return document;
+            case 'output': return _.get(context.output, node.path);
+            default: return this.resolver.get(document, node.path);
         }
+    }
 
-        const plugin = this.plugins[name];
+    runFallback(alternatives, index, document, context) {
+        if (index >= alternatives.length) return undefined;
+        return then(this.run(alternatives[index], document, context), value => {
+            return isMissing(value) ? this.runFallback(alternatives, index + 1, document, context) : value;
+        });
+    }
+
+    callPlugin(node, document, context) {
+        const plugin = Object.hasOwn(this.plugins, node.name) ? this.plugins[node.name] : undefined;
         if (typeof plugin !== 'function') {
-            throw new Error(`Ditto: unknown plugin "${name}" in "${expression}". Register it with addPlugins().`);
+            throw new Error(`Ditto: unknown plugin "${node.name}" in "${node.expression}". Register it with addPlugins().`);
         }
-
-        const argumentExpressions = args === null ? [] : splitArguments(args, { commas: !!context.nested });
-        const values = await Promise.all(argumentExpressions.map(argument => {
-            return this.evaluate(document, argument, { ...context, nested: true });
-        }));
-
-        return plugin(...values);
+        return then(all(node.args.map(argument => this.run(argument, document, context))), values => plugin(...values));
     }
 
     evaluateCode(code) {
@@ -109,5 +156,6 @@ class Evaluator {
 }
 
 Evaluator.isMissing = isMissing;
+Evaluator.compile = compile;
 
 module.exports = Evaluator;

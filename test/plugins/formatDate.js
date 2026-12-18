@@ -30,6 +30,19 @@ describe('formatDate plugin', function () {
         assert.strictEqual(plugins.formatDate('2018-50-50'), '2018-50-50');
     });
 
+    it('should parse non-ISO date strings without a moment deprecation warning', function () {
+        const warn = console.warn;
+        const warnings = [];
+        console.warn = message => warnings.push(message);
+        try {
+            assert.strictEqual(plugins.formatDate('Mon, 01 Jan 2018 00:00:00 GMT'), '2018-01-01T00:00:00Z');
+            assert.strictEqual(plugins.formatDate('not a date'), 'not a date');
+        } finally {
+            console.warn = warn;
+        }
+        assert.deepStrictEqual(warnings, []);
+    });
+
     it('should keep the local offset when isUtc is false', function () {
         const date = new Date(instant);
         const result = plugins.formatDate(date, null, false);

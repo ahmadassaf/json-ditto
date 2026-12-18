@@ -1,28 +1,21 @@
-module.exports = function comperator(operation, firstValue, secondValue) {
+'use strict';
 
-    // Make sure we always apply strict comparison
-    if (operation === '==' || operation === '!=') {
-        operation = operation.replace('=', '==');
-    }
+// `==` and `!=` are treated as their strict forms so `0`, `''` and `false` are never equal.
+const OPERATORS = {
+    '===': (a, b) => a === b,
+    '==': (a, b) => a === b,
+    '!==': (a, b) => a !== b,
+    '!=': (a, b) => a !== b,
+    '>': (a, b) => a > b,
+    '<': (a, b) => a < b,
+    '>=': (a, b) => a >= b,
+    '<=': (a, b) => a <= b
+};
 
-   switch(operation) {
-       case '===':
-           return firstValue === secondValue;
-       case '==':
-           return firstValue === secondValue;
-       case '!==':
-           return firstValue !== secondValue;
-       case '!=':
-           return firstValue !== secondValue;
-       case '>':
-           return firstValue > secondValue;
-       case '<':
-           return firstValue < secondValue;
-       case '<=':
-           return firstValue <= secondValue;
-       case '>=':
-           return firstValue >= secondValue;
-   }
-   return false;
-
-}
+/**
+ * Compare two values with a condition operator. Unknown operators are false.
+ */
+module.exports = function comparator(operation, firstValue, secondValue) {
+    const compare = Object.hasOwn(OPERATORS, operation) ? OPERATORS[operation] : null;
+    return compare ? compare(firstValue, secondValue) : false;
+};
