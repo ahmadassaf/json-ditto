@@ -9,8 +9,14 @@ A rewrite of the mapping engine. Mapping files written for 1.x keep working exce
 - Mapping files no longer execute code. 1.x passed `>>%…`, `$…` and `@!…` strings to `eval`, so anyone who could edit a mapping file could run JavaScript in the host process. `>>%` is now parsed as JSON, `$…` strings other than `$key` are ordinary paths, and `@!` requires `{ allowEval: true }`.
 - Removed the unused `axios` dependency and replaced `joi` and `uuid` (all with published advisories) with built-in code. `npm audit --omit=dev` reports no vulnerabilities.
 
+### Performance
+
+- Expressions are compiled once and cached, and evaluation stays synchronous unless a plugin or resolver returns a promise. On `npm run bench` (20,000 records with plugin calls and a nested keyed collection) 2.0.0 maps 45,000–67,000 records/s against 7,000–10,000 for 1.2.9 on the same machine.
+
 ### Fixed
 
+- Mappings could call inherited object methods as plugins (`@constructor(...)`, `@toString()`); only registered plugins can be called now.
+- `formatDate` printed a moment.js deprecation warning with a stack trace for non-ISO date strings.
 - Plugins passed to one instance leaked into the shared defaults and every other instance (`_.merge` mutated the default plugin set).
 - Concurrent `unify()` calls on one instance could map a document with another call's mappings, because the document and mappings were stored on the instance.
 - `unify()` mutated the caller's mapping object by injecting `$$key`.
@@ -36,7 +42,9 @@ A rewrite of the mapping engine. Mapping files written for 1.x keep working exce
 - `addPlugins()` returns the instance.
 - TypeScript declarations.
 - Clear errors for malformed expressions.
-- GitHub Actions CI on Node.js 20, 22 and 24, including a non-UTC timezone run.
+- GitHub Actions CI on Node.js 20, 22 and 24: lint, tests with coverage thresholds, a non-UTC timezone run, a TypeScript check of the declarations and an install test of the packed module. Actions are pinned by commit SHA and kept current by Dependabot.
+- Release workflow that publishes to npm with provenance through trusted publishing.
+- `LICENSE`, `SECURITY.md` (threat model and private reporting) and `CONTRIBUTING.md`.
 
 ### Breaking
 

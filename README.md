@@ -1,5 +1,6 @@
 [![npm](https://img.shields.io/npm/v/json-ditto.svg)](https://www.npmjs.com/package/json-ditto)
 [![CI](https://github.com/ahmadassaf/json-ditto/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmadassaf/json-ditto/actions/workflows/ci.yml)
+[![License: ISC](https://img.shields.io/badge/license-ISC-blue.svg)](LICENSE)
 
 # Ditto 👻
 
@@ -248,13 +249,13 @@ See the [changelog](CHANGELOG.md) for the full list. The changes most likely to 
 
 ```sh
 npm install
-npm test           # engine, regression, HTML and plugin tests
-npm run test:tz    # the same suite in a non-UTC timezone
+npm test             # engine, regression, edge-case, HTML and plugin tests
+npm run coverage     # the same with coverage thresholds
 npm run lint
 ```
 
-`test/mappings/test.js` and `test/html/mappings.js` cover every mapping feature against the expected results in `test/results/test.js` and `test/html/results.js`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full set of checks, the benchmark and the release process, and [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## License
 
-ISC
+[ISC](LICENSE)

@@ -20,12 +20,17 @@
     "ditto/",
     "index.d.ts",
     "html.d.ts",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "mocha test/index.js",
     "test:tz": "TZ=Asia/Tokyo mocha test/index.js",
-    "lint": "eslint ."
+    "test:types": "tsc -p test/types",
+    "test:package": "sh scripts/smoke-pack.sh",
+    "coverage": "c8 --check-coverage --lines 99 --branches 95 --functions 100 --statements 99 mocha test/index.js",
+    "lint": "eslint .",
+    "bench": "node scripts/bench.js"
   },
   "engines": {
     "node": ">=20"
@@ -65,9 +70,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "c8": "^12.0.0",
     "cheerio": "^1.2.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
-    "mocha": "^12.0.3"
+    "mocha": "^12.0.3",
+    "typescript": "^7.1.2"
   }
 }

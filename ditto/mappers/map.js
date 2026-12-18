@@ -3,26 +3,31 @@
 const _ = require('lodash');
 
 const Evaluator = require('./lib/evaluator');
+const { all, each, then } = require('./lib/maybe-async');
 
 const { isMissing } = Evaluator;
+
+function isObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
 /**
  * Read a collection directive. The `$`-prefixed form (`$output`, `$innerDocument`, ...)
  * is preferred because it cannot clash with an output field name; the 1.x
  * unprefixed form is still accepted. `$push` has always been prefixed.
  */
+function hasDirective(mapping, name) {
+    return Object.hasOwn(mapping, `$${name}`) || (name !== 'push' && Object.hasOwn(mapping, name));
+}
+
 function directive(mapping, name) {
-    if (_.has(mapping, `$${name}`)) return mapping[`$${name}`];
-    if (name !== 'push' && _.has(mapping, name)) return mapping[name];
+    if (Object.hasOwn(mapping, `$${name}`)) return mapping[`$${name}`];
+    if (name !== 'push' && Object.hasOwn(mapping, name)) return mapping[name];
     return undefined;
 }
 
-function hasDirective(mapping, name) {
-    return _.has(mapping, `$${name}`) || (name !== 'push' && _.has(mapping, name));
-}
-
 function isCollection(mapping) {
-    return _.isPlainObject(mapping) && hasDirective(mapping, 'output');
+    return isObject(mapping) && hasDirective(mapping, 'output');
 }
 
 /**
@@ -37,7 +42,8 @@ async function map(document, mappings, { plugins, resolver, allowEval }) {
 
     const evaluator = new Evaluator({ plugins, resolver, allowEval });
 
-    async function processMappings(source, mapping, output, context) {
+    // Each function below returns its value directly, or a promise when something async was involved.
+    function processMappings(source, mapping, output, context) {
 
         if (_.isNil(mapping)) return source;
 
@@ -49,62 +55,69 @@ async function map(document, mappings, { plugins, resolver, allowEval }) {
 
         if (isCollection(mapping)) return processCollection(source, mapping, output, context);
 
-        if (_.isPlainObject(mapping)) return processObject(source, mapping, context);
+        if (isObject(mapping)) return processObject(source, mapping, context);
 
         throw new TypeError(`Ditto: unsupported mapping value ${JSON.stringify(mapping)}`);
     }
 
     // Fields are evaluated in order so `!field` can reference earlier fields at the same level.
-    async function processObject(source, mapping, context) {
+    function processObject(source, mapping, context) {
         const output = {};
-        for (const field of Object.keys(mapping)) {
-            const value = await processMappings(source, mapping[field], output, context);
-            if (!_.isNil(value)) output[field] = value;
-        }
-        return output;
+        const done = each(Object.keys(mapping), field => {
+            return then(processMappings(source, mapping[field], output, context), value => {
+                if (!_.isNil(value)) output[field] = value;
+            });
+        });
+        return then(done, () => output);
     }
 
     // Several collection definitions feeding one field: arrays are concatenated, objects merged.
-    async function processSources(source, sources, output, context) {
+    function processSources(source, sources, output, context) {
         const results = [];
-        for (const definition of sources) {
-            results.push(await processMappings(source, definition, output, context));
-        }
-        const present = results.filter(result => !_.isNil(result));
-        if (!present.length) return undefined;
-        if (present.every(Array.isArray)) return [].concat(...present);
-        return _.merge({}, ...present);
+        const done = each(sources, definition => {
+            return then(processMappings(source, definition, output, context), result => {
+                results.push(result);
+            });
+        });
+        return then(done, () => {
+            const present = results.filter(result => !_.isNil(result));
+            if (!present.length) return undefined;
+            if (present.every(Array.isArray)) return [].concat(...present);
+            return _.merge({}, ...present);
+        });
     }
 
-    async function processCollection(source, mapping, output, context) {
+    function processCollection(source, mapping, output, context) {
 
-        const outputType = directive(mapping, 'output');
-        const itemMappings = directive(mapping, 'mappings');
-        const keyExpression = directive(mapping, 'key');
-        const required = _.castArray(directive(mapping, 'required') || []);
-        const requirements = _.castArray(directive(mapping, 'requirements') || []);
         const iterate = hasDirective(mapping, 'innerDocument');
-
         const innerDocument = iterate ? directive(mapping, 'innerDocument') : '!';
-        const selected = await evaluator.evaluate(source, innerDocument, { output, key: context.key });
 
-        const entries = iterate ? resolver.entries(selected) : [[context.key, selected]];
+        return then(evaluator.evaluate(source, innerDocument, { output, key: context.key }), selected => {
+            const entries = iterate ? resolver.entries(selected) : [[context.key, selected]];
+            return then(entries, list => then(all(list.map(entry => processItem(mapping, entry, output))), items => {
+                return finishCollection(mapping, items);
+            }));
+        });
+    }
 
-        let items = await Promise.all(entries.map(async ([key, value]) => {
-            const result = await processMappings(value, itemMappings, output, { key });
-            const itemKey = _.isNil(keyExpression) ? undefined : await evaluator.evaluate(value, keyExpression, {
-                output: _.isPlainObject(result) ? result : {},
-                key
-            });
-            return { result, key: itemKey };
-        }));
+    function processItem(mapping, [key, value], output) {
+        const keyExpression = directive(mapping, 'key');
+        return then(processMappings(value, directive(mapping, 'mappings'), output, { key }), result => {
+            if (_.isNil(keyExpression)) return { result, key: undefined };
+            const itemOutput = isObject(result) ? result : {};
+            return then(evaluator.evaluate(value, keyExpression, { output: itemOutput, key }), itemKey => ({ result, key: itemKey }));
+        });
+    }
 
+    function finishCollection(mapping, items) {
+
+        const required = _.castArray(directive(mapping, 'required') || []);
         if (required.length) {
             items = items.filter(({ result }) => required.every(field => !isMissing(_.get(result, field))));
         }
 
         let collection;
-        if (_.isPlainObject(outputType)) {
+        if (isObject(directive(mapping, 'output'))) {
             collection = {};
             for (const { result, key } of items) {
                 if (!_.isNil(key)) collection[key] = result;
@@ -115,11 +128,13 @@ async function map(document, mappings, { plugins, resolver, allowEval }) {
             collection = items.map(({ result }) => result);
         }
 
-        for (const requirement of requirements) {
-            collection = await evaluator.evaluate(collection, requirement, { output: {} });
-        }
-
-        return collection;
+        const requirements = _.castArray(directive(mapping, 'requirements') || []);
+        const done = each(requirements, requirement => {
+            return then(evaluator.evaluate(collection, requirement, { output: {} }), value => {
+                collection = value;
+            });
+        });
+        return then(done, () => collection);
     }
 
     const result = await processMappings(document, mappings, {}, {});
