@@ -34,6 +34,11 @@ describe('Ditto engine', function () {
             await assert.rejects(Ditto.unify({ a: 1 }, { value: '@doesNotExist(a)' }), /unknown plugin "doesNotExist"/);
         });
 
+        it('only calls registered plugins, never inherited object methods', async function () {
+            await assert.rejects(Ditto.unify({ a: 1 }, { value: '@constructor(a)' }), /unknown plugin "constructor"/);
+            await assert.rejects(Ditto.unify({ a: 1 }, { value: '@toString()' }), /unknown plugin "toString"/);
+        });
+
         it('calls plugins that take no arguments', async function () {
             const result = await Ditto.unify({}, { withParens: '@generateUUID()', bare: '@generateUUID' });
             assert.match(result.withParens, /^[0-9a-f-]{36}$/);

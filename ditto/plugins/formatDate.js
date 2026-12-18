@@ -11,7 +11,11 @@ const moment = require('moment');
  * @returns {String}
  */
 function formatDate(date, format, isUtc=true) {
-    const convertedDate = moment(date);
+    // Parse strings as ISO 8601 first; other formats fall back to Date parsing
+    // explicitly, which avoids moment's console deprecation warning.
+    const convertedDate = typeof date === 'string'
+        ? (moment(date, moment.ISO_8601, true).isValid() ? moment(date, moment.ISO_8601) : moment(new Date(date)))
+        : moment(date);
     if (convertedDate.isValid() && date) {
         if (isUtc) return convertedDate.utc().format(format);
         return convertedDate.format(format);
