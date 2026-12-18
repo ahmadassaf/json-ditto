@@ -1,6 +1,6 @@
 'use strict';
 
-module.exports = {
+module.exports = Object.freeze({
 	base64Encode: require('./base64Encode'),
 	cleanString: require('./cleanString'),
 	cleanEmail: require('./cleanEmail'),
@@ -12,8 +12,8 @@ module.exports = {
 	extractName: require('./extractName'),
 	generateId: require('./generateId'),
 	generateUUID: require('./generateUUID'),
-    getCountryCode: require('./getCountryCode'),
-    getCountryName: require('./getCountryName'),
+	getCountryCode: require('./getCountryCode'),
+	getCountryName: require('./getCountryName'),
 	getLanguageCode: require('./getLanguageCode'),
 	getLinkService: require('./getLinkService'),
 	getLinkType: require('./getLinkType'),
@@ -25,4 +25,4 @@ module.exports = {
 	splitList: require('./splitList'),
 	uniqueArray: require('./uniqueArray'),
 	formatDate: require('./formatDate'),
-};
+});

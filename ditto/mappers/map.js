@@ -1,77 +1,130 @@
-const _  = require('lodash');
+'use strict';
 
-const Transformer = require('./lib/transformer');
+const _ = require('lodash');
+
+const Evaluator = require('./lib/evaluator');
+
+const { isMissing } = Evaluator;
 
 /**
- * @function map
- *
- * @description Start the unification process based on the manual mapping files
- * @param {Object} document the database document to be unified
- * @param {Function} callback the callback function to be executed after the unification is done
+ * Read a collection directive. The `$`-prefixed form (`$output`, `$innerDocument`, ...)
+ * is preferred because it cannot clash with an output field name; the 1.x
+ * unprefixed form is still accepted. `$push` has always been prefixed.
  */
-async function map(document, mappings, plugins) {
-
-    const transformer = new Transformer(plugins);
-    async function processMappings(document, mappings, output, options = {isIterable: false}) {
-        
-        if (!mappings) return document;
-
-        else if (options.isIterable) {
-            return await Promise.all(Object.keys(document).map(async(key, index) => {
-                return await processMappings(document[key], mappings, output, {isIterable: false, key});
-            }));
-        } else if (typeof mappings === 'string') {
-            let _result = await transformer.transform(document, mappings, output, _.get(options, 'key'));
-            return _result;
-        } else if (mappings.hasOwnProperty('output')) {
-            let _output, _innerDocument = '!', options = {};
-            if (mappings.hasOwnProperty('innerDocument')) {
-                options['isIterable'] = true;
-                _innerDocument = mappings.innerDocument;
-            }
-            const _transformedInnerDocument = await transformer.transform(document, _innerDocument, output);
-            _output = await processMappings(_transformedInnerDocument, mappings.mappings, output, options);
-            if (mappings.hasOwnProperty('required')) {
-                _output = _.last(_.map(mappings.required, _required => { return _.filter(_.flatten([_output]), _required) }));
-            }
-            if (_.isPlainObject(mappings.output)) {
-                const __output = _.flattenDeep([_output]);
-                _output = _.zipObject(_.map(__output, $ => { return $.$$key}), __output);
-            } else if (mappings.hasOwnProperty('$push')) {
-                _output = _.compact(_output.map($ => {return $.$value}));
-            }
-            return _output;
-
-        } else {
-            const output = {};
-            const reducer = (input, func) => {
-                return _.reduce(input,(accumulator, currentValue) => func(accumulator,currentValue))
-            }
-
-            for (const path of Object.keys(mappings)) {
-                if (mappings.hasOwnProperty(path)) {
-                    const mapping = mappings[path];
-                    if (mapping.hasOwnProperty('key')) {
-                        mapping.mappings['$$key'] = mapping.key;
-                    }
-                    let _output = await processMappings(document, mapping, output, options);
-                    if (Array.isArray(mapping)) {
-                        _output = Array.isArray(mapping[0].output) ? reducer(_output, _.concat) : reducer(_output, _.merge);
-                    }
-                    if (mapping.hasOwnProperty('requirements')) {
-                        for (const requirement of Object.keys(mapping.requirements)) {
-                            _output = await transformer.transform(_output, mapping.requirements[requirement]);
-                        }
-                    }
-                    if (!_.isNil(_output)) output[path] = _output;
-                }
-            }
-
-            return output;
-        }
-    }
-
-    return await processMappings(document, mappings);
+function directive(mapping, name) {
+    if (_.has(mapping, `$${name}`)) return mapping[`$${name}`];
+    if (name !== 'push' && _.has(mapping, name)) return mapping[name];
+    return undefined;
 }
 
- module.exports = map;
+function hasDirective(mapping, name) {
+    return _.has(mapping, `$${name}`) || (name !== 'push' && _.has(mapping, name));
+}
+
+function isCollection(mapping) {
+    return _.isPlainObject(mapping) && hasDirective(mapping, 'output');
+}
+
+/**
+ * Map `document` with `mappings`.
+ *
+ * @param {*} document the (prepared) source document
+ * @param {Object} mappings the mapping definition
+ * @param {Object} options { plugins, resolver, allowEval }
+ * @returns {Promise<Object>} the mapped result
+ */
+async function map(document, mappings, { plugins, resolver, allowEval }) {
+
+    const evaluator = new Evaluator({ plugins, resolver, allowEval });
+
+    async function processMappings(source, mapping, output, context) {
+
+        if (_.isNil(mapping)) return source;
+
+        if (typeof mapping === 'string') {
+            return evaluator.evaluate(source, mapping, { output, key: context.key });
+        }
+
+        if (Array.isArray(mapping)) return processSources(source, mapping, output, context);
+
+        if (isCollection(mapping)) return processCollection(source, mapping, output, context);
+
+        if (_.isPlainObject(mapping)) return processObject(source, mapping, context);
+
+        throw new TypeError(`Ditto: unsupported mapping value ${JSON.stringify(mapping)}`);
+    }
+
+    // Fields are evaluated in order so `!field` can reference earlier fields at the same level.
+    async function processObject(source, mapping, context) {
+        const output = {};
+        for (const field of Object.keys(mapping)) {
+            const value = await processMappings(source, mapping[field], output, context);
+            if (!_.isNil(value)) output[field] = value;
+        }
+        return output;
+    }
+
+    // Several collection definitions feeding one field: arrays are concatenated, objects merged.
+    async function processSources(source, sources, output, context) {
+        const results = [];
+        for (const definition of sources) {
+            results.push(await processMappings(source, definition, output, context));
+        }
+        const present = results.filter(result => !_.isNil(result));
+        if (!present.length) return undefined;
+        if (present.every(Array.isArray)) return [].concat(...present);
+        return _.merge({}, ...present);
+    }
+
+    async function processCollection(source, mapping, output, context) {
+
+        const outputType = directive(mapping, 'output');
+        const itemMappings = directive(mapping, 'mappings');
+        const keyExpression = directive(mapping, 'key');
+        const required = _.castArray(directive(mapping, 'required') || []);
+        const requirements = _.castArray(directive(mapping, 'requirements') || []);
+        const iterate = hasDirective(mapping, 'innerDocument');
+
+        const innerDocument = iterate ? directive(mapping, 'innerDocument') : '!';
+        const selected = await evaluator.evaluate(source, innerDocument, { output, key: context.key });
+
+        const entries = iterate ? resolver.entries(selected) : [[context.key, selected]];
+
+        let items = await Promise.all(entries.map(async ([key, value]) => {
+            const result = await processMappings(value, itemMappings, output, { key });
+            const itemKey = _.isNil(keyExpression) ? undefined : await evaluator.evaluate(value, keyExpression, {
+                output: _.isPlainObject(result) ? result : {},
+                key
+            });
+            return { result, key: itemKey };
+        }));
+
+        if (required.length) {
+            items = items.filter(({ result }) => required.every(field => !isMissing(_.get(result, field))));
+        }
+
+        let collection;
+        if (_.isPlainObject(outputType)) {
+            collection = {};
+            for (const { result, key } of items) {
+                if (!_.isNil(key)) collection[key] = result;
+            }
+        } else if (directive(mapping, 'push')) {
+            collection = items.map(({ result }) => _.get(result, '$value')).filter(value => !isMissing(value));
+        } else {
+            collection = items.map(({ result }) => result);
+        }
+
+        for (const requirement of requirements) {
+            collection = await evaluator.evaluate(collection, requirement, { output: {} });
+        }
+
+        return collection;
+    }
+
+    const result = await processMappings(document, mappings, {}, {});
+
+    return _.isPlainObject(result) ? _.omitBy(result, value => _.isNil(value) || (_.isPlainObject(value) && _.isEmpty(value))) : result;
+}
+
+module.exports = map;

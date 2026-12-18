@@ -2,7 +2,6 @@
 
 var _                = require('lodash');
 const assert         = require('assert');
-const crypto         = require('crypto');
 const fs             = require('fs');
 const path           = require('path');
 
@@ -22,7 +21,7 @@ describe('ditto Interface', function(){
     };
 
     before(async function(){
-        this.result = await new ditto(dummyMappings, dummyPlugin).unify(dummySample);
+        this.result = await new ditto(dummyMappings, dummyPlugin, { allowEval: true }).unify(dummySample);
      });
 
     it('should be able to map an object with a direct flat mapping', function(){
@@ -47,11 +46,17 @@ describe('ditto Interface', function(){
     });
 
     it('should be able to assign a new value based on an already mapped one', function(){
-        assert.strictEqual(this.result.displayName, "Ahmad Ahmad AbdelMuti Assaf");
+        assert.strictEqual(this.result.displayName, "Ahmad Ahmad Assaf");
     });
 
     it('should be able to allow for duplicate values without flattening/compacting them', function(){
-        assert.strictEqual(this.result.fullName, "Ahmad Ahmad AbdelMuti Assaf");
+        assert.strictEqual(this.result.fullName, "Ahmad Ahmad Assaf");
+    });
+
+    it('should use a fallback inside plugin arguments only when the first value is missing', async function(){
+        const result = await new ditto({ "fullName": "@concatName(firstName|middleName||>>AbdelMuti|lastName)" })
+            .unify({ firstName: "Ahmad", lastName: "Assaf" });
+        assert.strictEqual(result.fullName, "Ahmad AbdelMuti Assaf");
     });
 
     it('should be able to apply a condition on an output path', function(){

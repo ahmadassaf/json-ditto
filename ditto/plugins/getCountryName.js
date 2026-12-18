@@ -11,7 +11,7 @@ const _ = require('lodash');
  */
 function getCountryName(countryCode) {
 
-    if (!countryCode) return null;
+    if (!countryCode || typeof countryCode !== 'string') return null;
 
     const countries = require('./data/countriesKB')
 

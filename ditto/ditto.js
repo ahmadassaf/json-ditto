@@ -1,68 +1,73 @@
 'use strict';
 
-const _              = require('lodash');
-const assert         = require('assert');
+const assert = require('assert');
 
-let defaultPlugins   = require('./plugins/index');
+const defaultPlugins = require('./plugins');
+const objectResolver = require('./resolvers/object');
+const map = require('./mappers/map');
 
 class Ditto {
 
-    constructor(mappings, plugins) {
-
+    /**
+     * @param {Object} [mappings] the default mapping definition used by `unify`
+     * @param {Object} [plugins] extra plugins, added to (never replacing) the built-in set
+     * @param {Object} [options]
+     * @param {Object} [options.resolver] how to read and iterate documents (defaults to lodash paths on objects)
+     * @param {Boolean} [options.allowEval=false] allow `@!` expressions to run JavaScript from the mapping
+     */
+    constructor(mappings, plugins, options = {}) {
         this.mappings = mappings;
-        this.plugins  = plugins ? _.merge(defaultPlugins, plugins) : defaultPlugins;
+        this.plugins = { ...defaultPlugins, ...(plugins || {}) };
+        this.resolver = options.resolver || objectResolver;
+        this.allowEval = !!options.allowEval;
     }
 
     /**
-     * @function addPlugins
+     * Add plugins to this instance only. Other instances keep their own set.
      *
-     * @description Add extra set of plugins to the default ones
-     * @param {Object} plugins the extra plugins passed to be added to the default set of ditto plugins
+     * @param {Object} plugins an object of plugin name -> function
+     * @returns {Ditto} this instance, for chaining
      */
     addPlugins(plugins) {
-
-        assert.ok(plugins, 'The ditto function should have a valid array of plugins defined to be set');
-
-        this.plugins = _.merge(defaultPlugins, plugins);
+        assert.ok(plugins && typeof plugins === 'object', 'Ditto: addPlugins expects an object of plugin functions');
+        this.plugins = { ...this.plugins, ...plugins };
+        return this;
     }
 
     /**
-     * @function unify
+     * Map a document. Calls are independent, so one instance can serve concurrent requests.
      *
-     * @description Start the unification process
-     * @param {Object} document the database document to be unified
-     * @param {Object} mappings the mapping JSON schema
-     * @param {Function} callback the callback function to be executed after the unification is done
+     * @param {*} document the document to map
+     * @param {Object} [mappings] mapping definition for this call; defaults to the constructor mappings
+     * @returns {Promise<Object>} the mapped result
      */
-    async unify(document, mappings) {
+    async unify(document, mappings = this.mappings) {
 
-        const _preMap = require('./mappers/premap');
-        const _map = require('./mappers/map');
-        const _postMap = require('./mappers/postmap');
+        assert.ok(!(document === undefined || document === null), 'Ditto: unify needs a source document');
+        assert.ok(mappings && typeof mappings === 'object', 'Ditto: unify needs a mapping definition');
 
-        /**
-         * Check if we pass arguments to the unify function. This will mean that we have a generic class the
-         * implements this interface and will be used with various mappers and documents
-         * We will pass each time we call the unify a new mapping file and a document to be mapped and not rely on the
-         * global ones defined on initialization
-         */
+        const prepared = typeof this.resolver.prepare === 'function' ? await this.resolver.prepare(document) : document;
 
-        if (document) {
-            this.document = document;
-        }
-        if (mappings) {
-            this.mappings = mappings;
-        }
+        return map(prepared, mappings, {
+            plugins: this.plugins,
+            resolver: this.resolver,
+            allowEval: this.allowEval
+        });
+    }
 
-        assert.ok(this.document, 'The ditto does not have a valid source document to unify');
-        assert.ok(this.mappings, 'The ditto does not have a valid mapping set defined');
-
-        const preMap = await _preMap(this.document);
-        const map = await _map(preMap, this.mappings, this.plugins);
-        const postMap = await _postMap(map);
-
-        return postMap;
+    /**
+     * One-off mapping without keeping an instance around.
+     *
+     * @example await Ditto.unify(document, mappings, { plugins: { myPlugin } })
+     */
+    static unify(document, mappings, { plugins, ...options } = {}) {
+        return new Ditto(mappings, plugins, options).unify(document);
     }
 }
 
+Ditto.plugins = defaultPlugins;
+Ditto.resolvers = { object: objectResolver };
+
 module.exports = Ditto;
+module.exports.default = Ditto;
+module.exports.Ditto = Ditto;

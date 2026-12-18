@@ -1,9 +1,7 @@
 'use strict';
 
-var _                  = require('lodash');
 const assert           = require('assert');
 
-const dittoInterface = require('../../ditto/ditto');
 const plugins          = require('../../ditto/plugins/index');
 
 describe('getLinkType plugin', function(){

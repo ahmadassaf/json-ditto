@@ -1,368 +1,70 @@
-# Plugins
+# Built-in plugins
 
-<dl>
-<dt><a href="#base64Encode">base64Encode(input)</a> ⇒ <code>String</code></dt>
-<dd><p>base64 encode a text string</p>
-</dd>
-<dt><a href="#cleanEmail">cleanEmail(source)</a> ⇒ <code>String</code></dt>
-<dd><p>normalize an email by converting it into an all lowercase
-This will be extended in te future by doing more robust email validation</p>
-</dd>
-<dt><a href="#cleanString">cleanString(source)</a> ⇒ <code>String</code></dt>
-<dd><p>Clean a string from special characters, HTML tags and trailing dots and commas</p>
-</dd>
-<dt><a href="#cleanURI">cleanURI(source)</a> ⇒ <code>String</code></dt>
-<dd><p>Clean a URI from special characters, HTML tags and trailing dots and commas</p>
-</dd>
-<dt><a href="#concatName">concatName(source)</a> ⇒ <code>String</code></dt>
-<dd><p>Clean a string from special characters, HTML tags and trailing dots and commas</p>
-</dd>
-<dt><a href="#concatString">concatString()</a> ⇒ <code>String</code></dt>
-<dd><p>Concatinate a string with one or more other strings</p>
-</dd>
-<dt><a href="#concatWithComma">concatWithComma()</a> ⇒ <code>String</code></dt>
-<dd><p>Concatinate a string with one or more other strings and join
-them using comma and space.</p>
-</dd>
-<dt><a href="#createURL">createURL(url, source)</a> ⇒ <code>String</code></dt>
-<dd><p>Create a url from passed parameteres</p>
-</dd>
-<dt><a href="#extractName">extractName(fullName, position)</a> ⇒ <code>String/Array</code></dt>
-<dd><p>Extract the first name of a contact as it is a required field</p>
-</dd>
-<dt><a href="#formatDate">formatDate(date, [format], [isUtc])</a> ⇒ <code>String</code></dt>
-<dd><p>Format a date according to parameters</p>
-</dd>
-<dt><a href="#generateId">generateId()</a> ⇒ <code>String</code></dt>
-<dd><p>Create an md5 hash based on concatentating passed String Values
-This function will take multiple arguments that will be extracted via the <code>arguments</code> keyword</p>
-</dd>
-<dt><a href="#generateUUID">generateUUID()</a> ⇒ <code>String</code></dt>
-<dd><p>Create an random UUID value</p>
-</dd>
-<dt><a href="#getCountryCode">getCountryCode(countryCode, country)</a> ⇒ <code>String</code></dt>
-<dd><p>Get the language code and normalize as the well the displayName of the language</p>
-</dd>
-<dt><a href="#getCountryName">getCountryName(countryCode)</a> ⇒ <code>String</code></dt>
-<dd><p>Get the country name given the country ISO3 code provided</p>
-</dd>
-<dt><a href="#getLanguageCode">getLanguageCode(source)</a> ⇒ <code>String</code></dt>
-<dd><p>Get the language code and normalize as the well the displayName of the language</p>
-</dd>
-<dt><a href="#getLanguageFromCode">getLanguageFromCode(source)</a> ⇒ <code>String</code></dt>
-<dd><p>Get the language displayName from Code</p>
-</dd>
-<dt><a href="#getLinkService">getLinkService(source, service)</a> ⇒ <code>String</code></dt>
-<dd><p>Identify if the service provider of the link</p>
-</dd>
-<dt><a href="#getLinkType">getLinkType(source)</a> ⇒ <code>String</code></dt>
-<dd><p>Identify if the link is for a social website</p>
-</dd>
-<dt><a href="#getValueAtPath">getValueAtPath(object, path)</a> ⇒ <code>any</code></dt>
-<dd><p>Simple wrapper for lodash <code>get</code>.</p>
-</dd>
-<dt><a href="#minBy">minBy(array, [path])</a> ⇒ <code>any</code></dt>
-<dd><p>Return the min value (numerical or by character code) in array.
-If only array is passed it is assumed that array is of numbers or strings.
-If path is passed it is assumed that array is of objects, and value that
-path resolves to is used.</p>
-</dd>
-<dt><a href="#normalizeString">normalizeString(source)</a> ⇒ <code>String</code></dt>
-<dd><p>normalizeString a string from special characters, HTML tags and trailing dots and commas and lower case it</p>
-</dd>
-<dt><a href="#parseDate">parseDate(date, month, day)</a> ⇒ <code>Date</code></dt>
-<dd><p>Accepts a string or a Date object as input,
-check it&#39;s validity, and either return it as Date object, or returns null</p>
-</dd>
-<dt><a href="#parseString">parseString(source)</a> ⇒ <code>String</code></dt>
-<dd><p>Convert a value into a string by concatenating it with an empty space
-Known issue is that we will lose double precision when converting to string (check the tests)</p>
-</dd>
-<dt><a href="#splitList">splitList(input)</a> ⇒ <code>String</code> | <code>null</code></dt>
-<dd><p>Split a list of items into an array</p>
-</dd>
-<dt><a href="#uniqueArray">uniqueArray(target)</a> ⇒ <code>Array</code></dt>
-<dd><p>Ensure array elements are unique</p>
-</dd>
-</dl>
+Call a plugin from a mapping with `@name(arg|arg)`, or use them directly with `require('json-ditto/plugins')`. Unless noted, a plugin returns `null` when its input is missing or has the wrong type.
 
-<a name="base64Encode"></a>
+## Strings
 
-## base64Encode(input) ⇒ <code>String</code>
-base64 encode a text string
-
-**Kind**: global function
-
-| Param | Type |
+| Plugin | Returns |
 | --- | --- |
-| input | <code>String</code> |
+| `cleanString(source)` | `source` without the characters `` `~$^*¦\|+=?;,:<>{}[]\/ ``, leading dots, repeated trailing dots and runs of whitespace |
+| `normalizeString(source)` | `cleanString(source)` in lower case |
+| `cleanEmail(source)` | The email in lower case with surrounding whitespace removed |
+| `concatName(...values)` | String arguments joined with single spaces. Arrays are flattened; non-strings are skipped |
+| `concatString(...values)` | String arguments joined with no separator |
+| `concatWithComma(...values)` | Non-empty string arguments joined with `, ` |
+| `parseString(source)` | `source` converted to a string. Booleans are kept; other falsy values return `null` |
+| `splitList(input)` | `input` split on commas and the word "and": `"a, b and c"` → `["a", "b", "c"]` |
+| `base64Encode(input)` | `input` encoded as base64 |
+| `extractName(fullName, position)` | `firstName` or `lastName` as a string, or `middleName` as an array, parsed by [humanparser](https://www.npmjs.com/package/humanparser) |
 
-<a name="cleanEmail"></a>
+## Identifiers
 
-## cleanEmail(source) ⇒ <code>String</code>
-normalize an email by converting it into an all lowercase
-This will be extended in te future by doing more robust email validation
+| Plugin | Returns |
+| --- | --- |
+| `generateId(...values)` | MD5 hex of the string arguments joined with spaces and lower-cased. Use it for stable keys |
+| `generateUUID()` | A random v4 UUID |
 
-**Kind**: global function
+## Links
 
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the string we want to clean out |
+| Plugin | Returns |
+| --- | --- |
+| `cleanURI(source, service)` | A valid, decoded URI. Adds `http://` when missing, turns `@handle` into a Twitter URL and canonicalises LinkedIn profile URLs. With `service === 'messaging'` the trimmed value is returned unchanged |
+| `createURL(url, source)` | `url + source` lower-cased with whitespace removed |
+| `getLinkService(source, service)` | `service` lower-cased when given; otherwise the domain name without its suffix (`facebook` for `facebook.com/x`). `null` for email addresses |
+| `getLinkType(source, service)` | `messaging` for known messaging services (Skype, Slack, ...), `social` for known social domains, otherwise `website` |
 
-<a name="concatName"></a>
+## Dates
 
-## concatName(source) ⇒ <code>String</code>
-Clean a string from special characters, HTML tags and trailing dots and commas
+| Plugin | Returns |
+| --- | --- |
+| `parseDate(date, month, day)` | A `Date` at UTC midnight. With `month` (and `day`) the parts are joined first: `parseDate(2016, 7)` → 1 July 2016. `null` for invalid dates and `'notKnown'` |
+| `formatDate(date, format, isUtc = true)` | The date formatted with a [moment.js format](https://momentjs.com/docs/#/displaying/format/) (ISO 8601 by default), in UTC unless `isUtc` is `false`. Invalid input is returned unchanged |
 
-**Kind**: global function
+## Countries and languages
 
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the string we want to clean out |
+| Plugin | Returns |
+| --- | --- |
+| `getCountryCode(countryCode, country)` | The ISO 3166 alpha-3 code for an alpha-2 code, or for a country name when no code is given: `getCountryCode('GB')` → `GBR` |
+| `getCountryName(countryCode)` | The country name for an alpha-3 code: `getCountryName('FRA')` → `France` |
+| `getLanguageCode(source)` | The ISO 639-1 code for a language name: `getLanguageCode('French')` → `fr` |
 
-<a name="cleanURI"></a>
+## Collections
 
-## cleanURI(source) ⇒ <code>String</code>
-Clean a URI from special characters, HTML tags and trailing dots and commas
+| Plugin | Returns |
+| --- | --- |
+| `uniqueArray(target, key)` | `target` without duplicates, compared by `key` when given. `[]` for missing input |
+| `minBy(array, path)` | The smallest item, compared by `path` when given. `undefined` when `array` is not an array |
+| `getValueAtPath(object, path)` | `_.get(object, path)` |
 
-**Kind**: global function
+## Writing your own
 
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the URI we want to clean out |
+A plugin is a function, optionally `async`, that receives the evaluated arguments:
 
-<a name="concatName"></a>
+```javascript
+const Ditto = require('json-ditto');
 
-## concatName() ⇒ <code>String</code>
-Concatinate a string with one or more other strings separated by a space
-Since we might be passing one or more (n) strings, we will use `arguments`
-
-**Kind**: global function
-<a name="concatString"></a>
-
-## concatString() ⇒ <code>String</code>
-Concatinate a string with one or more other strings
-
-<a name="concatWithComma"></a>
-
-## concatWithComma() ⇒ <code>String</code>
-Concatinate a string with one or more other strings and join
-them using comma and space.
-
-**Kind**: global function
-<a name="createURL"></a>
-
-## createURL(url, source) ⇒ <code>String</code>
-Create a url from passed parameteres
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| url | <code>String</code> | the main url base |
-| source | <code>String</code> | the string to concatinate to the base url |
-
-<a name="extractName"></a>
-
-## extractName(fullName, position) ⇒ <code>String/Array</code>
-Extract the first name of a contact as it is a required field
-
-**Kind**: global function
-**Returns**: <code>String/Array</code> - Returns the extracted firstName or lastName as Strings or the middleName(s) as an array
-
-| Param | Type | Description |
-| --- | --- | --- |
-| fullName | <code>String</code> | the contact fullname |
-| position | <code>String</code> | the position of the name to extract (firstName, lastName, middleName) |
-
-<a name="formatDate"></a>
-
-## formatDate(date, [format], [isUtc]) ⇒ <code>String</code>
-Format a date according to parameters
-
-**Kind**: global function
-
-| Param | Type | Default | Description |
-| --- | --- | --- | --- |
-| date | <code>Date</code> |  |  |
-| [format] | <code>String</code> |  | Format of the date. |
-| [isUtc] | <code>Boolean</code> | <code>true</code> | If timezone should be utc or not |
-
-<a name="generateId"></a>
-
-## generateId() ⇒ <code>String</code>
-Create an md5 hash based on concatentating passed String Values
-This function will take multiple arguments that will be extracted via the `arguments` keyword
-
-<a name="generateUUID"></a>
-
-## generateUUID() ⇒ <code>String</code>
-Create an random UUID value
-
-**Kind**: global function
-<a name="getCountryCode"></a>
-
-## getCountryCode(countryCode, country) ⇒ <code>String</code>
-Get the language code and normalize as the well the displayName of the language
-
-**Kind**: global function
-**Returns**: <code>String</code> - the ISO3 country code
-
-| Param | Type | Description |
-| --- | --- | --- |
-| countryCode | <code>String</code> | the ISO2 country code |
-| country | <code>String</code> | the country name <optional> |
-
-<a name="getCountryName"></a>
-
-## getCountryName(countryCode) ⇒ <code>String</code>
-Get the country name given the country ISO3 code provided
-
-**Kind**: global function
-**Returns**: <code>String</code> - The country name
-
-| Param | Type | Description |
-| --- | --- | --- |
-| countryCode | <code>String</code> | The ISO3 Country Code |
-
-<a name="getLanguageCode"></a>
-
-## getLanguageCode(source) ⇒ <code>String</code>
-Get the language code and normalize as the well the displayName of the language
-
-**Kind**: global function
-**Returns**: <code>String</code> - the langauage ISO code
-
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the language display name |
-
-<a name="getLanguageFromCode"></a>
-
-## getLanguageFromCode(source) ⇒ <code>String</code>
-Get the language displayName from Code
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the langauage code |
-
-<a name="getLinkService"></a>
-
-## getLinkService(source, service) ⇒ <code>String</code>
-Identify if the service provider of the link
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the link URI we wish to examine |
-| service | <code>String</code> | the link service name |
-
-<a name="getLinkType"></a>
-
-## getLinkType(source) ⇒ <code>String</code>
-Identify if the link is for a social website
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the link URI we wish to examine |
-
-<a name="getValueAtPath"></a>
-
-## getValueAtPath(object, path) ⇒ <code>any</code>
-Simple wrapper for lodash `get`.
-
-**Kind**: global function
-**Returns**: <code>any</code> - The value returned or undefined.
-
-| Param | Type | Description |
-| --- | --- | --- |
-| object | <code>Object</code> | The object to query. |
-| path | <code>Array</code> \| <code>String</code> | Path of the property to get. |
-
-**Example**
-```js
-{a: {b: 1}} => ['a', 'b'] => 1
+const mapper = new Ditto(mappings, {
+    initials: (first, last) => [first, last].filter(Boolean).map(name => name[0]).join('')
+});
+// "initials": "@initials(firstName|lastName)"
 ```
-<a name="minBy"></a>
-
-## minBy(array, [path]) ⇒ <code>any</code>
-Return the min value (numerical or by character code) in array.
-If only array is passed it is assumed that array is of numbers or strings.
-If path is passed it is assumed that array is of objects, and value that
-path resolves to is used.
-
-**Kind**: global function
-**Returns**: <code>any</code> - Min value or undefined.
-
-| Param | Type | Description |
-| --- | --- | --- |
-| array | <code>Array</code> | Description. |
-| [path] | <code>string</code> | Path to prop in object. |
-
-**Example**
-```js
-[1,2] => 1
-```
-<a name="normalizeString"></a>
-
-## normalizeString(source) ⇒ <code>String</code>
-normalizeString a string from special characters, HTML tags and trailing dots and commas and lower case it
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the string we want to clean out |
-
-<a name="parseDate"></a>
-
-## parseDate(date, month, day) ⇒ <code>Date</code>
-Accepts a string or a Date object as input,
-check it's validity, and either return it as Date object, or returns null
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| date | <code>String</code> | the date we wish to transform |
-| month | <code>String</code> | the month if found to be added to the parsed date |
-| day | <code>String</code> | the day if found to be added to the parsed date |
-
-<a name="parseString"></a>
-
-## parseString(source) ⇒ <code>String</code>
-Convert a value into a string by concatenating it with an empty space
-Known issue is that we will lose double precision when converting to string (check the tests)
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| source | <code>String</code> | the string we wish to transform |
-
-<a name="splitList"></a>
-
-## splitList(input) ⇒ <code>String</code> \| <code>null</code>
-Split a list of items into an array
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| input | <code>String</code> \| <code>null</code> | string to split |
-
-<a name="uniqueArray"></a>
-
-## uniqueArray(target) ⇒ <code>Array</code>
-Ensure array elements are unique
-
-**Kind**: global function
-
-| Param | Type | Description |
-| --- | --- | --- |
-| target | <code>Array</code> | the target Array we will ensure its uniqueness |

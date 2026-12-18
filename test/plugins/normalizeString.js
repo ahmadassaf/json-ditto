@@ -1,6 +1,5 @@
 'use strict';
 
-var _                  = require('lodash');
 const assert           = require('assert');
 
 const plugins          = require('../../ditto/plugins/index');

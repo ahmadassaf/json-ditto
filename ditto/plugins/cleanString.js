@@ -3,7 +3,7 @@
 const _ = require('lodash');
 
 /**
- * @function concatName
+ * @function cleanString
  * @description Clean a string from special characters, HTML tags and trailing dots and commas
  *
  * @param {String} source the string we want to clean out

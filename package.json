@@ -1,31 +1,73 @@
 {
   "name": "json-ditto",
-  "version": "1.2.9",
-  "description": "JSON shape-shifter 👻 | Easily map your JSON formats",
+  "version": "2.0.0",
+  "description": "JSON shape-shifter 👻 | Map JSON (and HTML) into the shape you need with declarative mapping files",
   "main": "ditto/ditto.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./ditto/ditto.js"
+    },
+    "./html": {
+      "types": "./html.d.ts",
+      "default": "./ditto/html.js"
+    },
+    "./plugins": "./ditto/plugins/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "ditto/",
+    "index.d.ts",
+    "html.d.ts",
+    "CHANGELOG.md"
+  ],
   "scripts": {
-    "test": "mocha test/index.js --timeout 150000",
-    "performance": "node --allow-natives-syntax ./node_modules/mocha/bin/_mocha --reporter mocha-performance ./test/index.js",
-    "cover": "NODE_ENV=test istanbul cover _mocha -- -R spec test/index.js",
+    "test": "mocha test/index.js",
+    "test:tz": "TZ=Asia/Tokyo mocha test/index.js",
     "lint": "eslint ."
+  },
+  "engines": {
+    "node": ">=20"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com:BeameryHQ/Ditto.git"
+    "url": "git+https://github.com/ahmadassaf/json-ditto.git"
   },
+  "bugs": {
+    "url": "https://github.com/ahmadassaf/json-ditto/issues"
+  },
+  "homepage": "https://github.com/ahmadassaf/json-ditto#readme",
+  "keywords": [
+    "json",
+    "html",
+    "mapping",
+    "transform",
+    "data-integration",
+    "etl",
+    "schema"
+  ],
+  "author": "Ahmad Assaf",
   "license": "ISC",
   "dependencies": {
-    "axios": "^0.19.2",
-    "beam-uri": "^2.1.1",
-    "humanparser": "^1.10.0",
-    "joi": "^14.3.1",
-    "lodash": "^4.5.1",
-    "moment": "^2.15.0",
-    "uuid": "^3.3.2"
+    "beam-uri": "~2.1.1",
+    "humanparser": "^2.7.0",
+    "lodash": "^4.17.21",
+    "moment": "^2.31.0"
+  },
+  "peerDependencies": {
+    "cheerio": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "cheerio": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "debug": "^4.1.1",
-    "eslint": "^5.15.3",
-    "mocha": "^6.0.2"
+    "@eslint/js": "^10.0.1",
+    "cheerio": "^1.2.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "mocha": "^12.0.3"
   }
 }
