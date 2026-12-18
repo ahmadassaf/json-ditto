@@ -1,6 +1,5 @@
 'use strict';
 
-const _                = require('lodash');
 const assert           = require('assert');
 
 const dittoInterface = require('../../ditto/ditto');
@@ -24,8 +23,8 @@ describe('parseDate plugin', function(){
         const result = plugins.parseDate('2014-10');
 
         assert.ok(isValidDate(result));
-        assert.equal(result.getMonth() + 1, 10);
-        assert.equal(result.getFullYear(), 2014);
+        assert.equal(result.getUTCMonth() + 1, 10);
+        assert.equal(result.getUTCFullYear(), 2014);
 
     });
 
@@ -34,7 +33,7 @@ describe('parseDate plugin', function(){
         const result = plugins.parseDate(2016, 6);
 
         assert.ok(isValidDate(result));
-        assert.equal(result.getMonth() + 1, 6)
+        assert.equal(result.getUTCMonth() + 1, 6)
     });
 
     it('should parse the provided "day" argument', function(){
@@ -42,9 +41,9 @@ describe('parseDate plugin', function(){
         const result = plugins.parseDate(2018, 10, 16);
 
         assert.ok(isValidDate(result));
-        assert.equal(result.getMonth() + 1, 10);
-        assert.equal(result.getFullYear(), 2018);
-        assert.equal(result.getDate(), 16);
+        assert.equal(result.getUTCMonth() + 1, 10);
+        assert.equal(result.getUTCFullYear(), 2018);
+        assert.equal(result.getUTCDate(), 16);
     });
 
     it('should default the month if not provided as an argument', function(){
@@ -52,7 +51,7 @@ describe('parseDate plugin', function(){
         const result = plugins.parseDate(2016);
 
         assert.ok(isValidDate(result));
-        assert.equal(result.getMonth() + 1, 1);
+        assert.equal(result.getUTCMonth() + 1, 1);
     });
 
     it('should not set null or undefined values when no item present', function(){
@@ -70,8 +69,8 @@ describe('parseDate plugin', function(){
         };
 
         return new dittoInterface().unify(dummySample, testMap).then((result) => {
-            assert.equal(result.testDate.getFullYear(), 2016);
-            assert.equal(result.testDate.getMonth()+1, 7);
+            assert.equal(result.testDate.getUTCFullYear(), 2016);
+            assert.equal(result.testDate.getUTCMonth()+1, 7);
         });
     });
 

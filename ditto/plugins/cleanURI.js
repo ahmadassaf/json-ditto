@@ -1,7 +1,8 @@
 'use strict';
 
-const URL      = require('url');
 const urlUtils = require('beam-uri');
+
+const hasProtocol = source => /^[a-z][a-z0-9+.-]*:\/\//i.test(source);
 
 const BANNED_URLS = [
   "linkedin.com/profile/view",
@@ -29,7 +30,7 @@ function cleanURI(source, service) {
 		// Check if the source is a twitter username
 		if (/(^|[^@\w])@(\w{1,15})\b/g.test(source)) source = `http://twitter.com/${source.replace('@', '')}`
 		// Check if the url passed does not contain http://
-		if (URL.parse(source).protocol === null) source = "http://" + source;
+		if (!hasProtocol(source)) source = "http://" + source;
 		// Check if its a Linkedin URI and get the canonical URI
 		if (!!urlUtils.getDomain(source) && urlUtils.getDomainName(source).toLowerCase() == "linkedin") {
       source = urlUtils.getCanonicalLinkedinUrl(source);

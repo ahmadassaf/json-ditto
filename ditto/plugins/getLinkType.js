@@ -1,8 +1,8 @@
 'use strict';
 
-const _        = require('lodash');
-const URL      = require('url');
 const urlUtils = require('beam-uri');
+
+const hasProtocol = source => /^[a-z][a-z0-9+.-]*:\/\//i.test(source);
 
 /**
  * @function getLinkType
@@ -28,7 +28,7 @@ function getLinkType(source, service) {
 	// Check if the source is a twitter username
     if (/(^|[^@\w])@(\w{1,15})\b/g.test(source)) source = `http://twitter.com/${source.replace('@', '')}`
 	// Check if the url passed does not contain http://
-	if (URL.parse(source).protocol === null) source = "http://" + source;
+	if (!hasProtocol(source)) source = "http://" + source;
 
 	source = urlUtils.getDomain(source) || source;
 	return SOCIAL_SERVICES_DOMAIN.indexOf(source.toLowerCase()) > -1 ? "social" : "website";

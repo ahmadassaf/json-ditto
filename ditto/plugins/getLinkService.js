@@ -1,8 +1,9 @@
 'use strict';
 
-const Joi     = require('joi');
-const URL     = require('url');
 const urlUtils = require('beam-uri');
+
+const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/;
+const hasProtocol = source => /^[a-z][a-z0-9+.-]*:\/\//i.test(source);
 
 /**
  * @function getLinkService
@@ -15,13 +16,13 @@ const urlUtils = require('beam-uri');
 
 function getLinkService(source, service) {
 
-    if (!source || typeof(source) !== "string" || !Joi.validate(source, Joi.string().email({errorLevel: true})).error ) return null;
+    if (!source || typeof(source) !== "string" || EMAIL.test(source.trim()) ) return null;
     if (!!service) return service.replace(/\s\s+/g, "").trim().toLowerCase();
 
     // Check if the source is a twitter username
-    if (URL.parse(source).protocol === null && /(^|[^@\w])@(\w{1,15})\b/g.test(source)) source = `http://twitter.com/${source.replace('@', '')}`
+    if (!hasProtocol(source) && /(^|[^@\w])@(\w{1,15})\b/g.test(source)) source = `http://twitter.com/${source.replace('@', '')}`
         // Check if the url passed does not contain http://
-    if (URL.parse(source).protocol === null) source = "http://" + source;
+    if (!hasProtocol(source)) source = "http://" + source;
     return urlUtils.getDomainName(source.replace(/\s\s+/g, "").trim().toLowerCase());
 }
 

@@ -1,14 +1,14 @@
 'use strict';
 
-const uuid  = require('uuid');
+const crypto = require('crypto');
 
 /**
  * @function generateUUID
- * @description Create an random UUID value
+ * @description Create a random (v4) UUID value
  * @returns {String}
  */
 function generateUUID() {
-    return uuid.v4();
+    return crypto.randomUUID();
 }
 
 module.exports = generateUUID;
